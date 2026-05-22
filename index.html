@@ -1,0 +1,907 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Wave Function Collapse Tile Test</title>
+  <style>
+    :root {
+      --bg: #171a17;
+      --panel: #222722;
+      --panel-2: #2d342d;
+      --text: #f2f2ec;
+      --muted: #b8bdb2;
+      --line: #4c554c;
+      --accent: #8fd16a;
+      --grass: #74a94a;
+      --sand: #d8ad7a;
+      --water: #4aa2d4;
+      --unknown-light: #c7c9bf;
+      --unknown-dark: #777b71;
+      --bad: #7c3333;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      background: var(--bg);
+      color: var(--text);
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      display: grid;
+      grid-template-columns: 330px 1fr;
+      gap: 24px;
+      padding: 24px;
+    }
+
+    aside {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 18px;
+      padding: 20px;
+      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.25);
+    }
+
+    main {
+      display: grid;
+      place-items: center;
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 2rem;
+      line-height: 1.05;
+    }
+
+    h2 {
+      margin: 18px 0 8px;
+      font-size: 1.1rem;
+    }
+
+    p {
+      color: var(--muted);
+      line-height: 1.5;
+    }
+
+    button,
+    select,
+    input[type="range"] {
+      width: 100%;
+      margin-top: 10px;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      padding: 10px 12px;
+      color: var(--text);
+      background: var(--panel-2);
+      font-size: 0.95rem;
+    }
+
+    button {
+      cursor: pointer;
+      background: linear-gradient(180deg, #3d6d34, #2f5729);
+      font-weight: 700;
+    }
+
+    button:hover {
+      filter: brightness(1.08);
+    }
+
+    button.secondary {
+      background: #293029;
+    }
+
+    .controls {
+      margin-top: 16px;
+      padding: 12px;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      background: #171b17;
+      display: grid;
+      gap: 10px;
+    }
+
+    .slider-row {
+      display: grid;
+      grid-template-columns: 1fr 68px;
+      gap: 8px;
+      align-items: center;
+      color: var(--muted);
+      font-size: 0.9rem;
+    }
+
+    .slider-row label {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .slider-row input {
+      grid-column: 1 / -1;
+      margin-top: 0;
+      padding: 0;
+      accent-color: var(--accent);
+    }
+
+    .count-pill {
+      justify-self: end;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(0, 0, 0, 0.32);
+      color: var(--text);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .legend {
+      margin-top: 18px;
+      display: grid;
+      gap: 8px;
+    }
+
+    .legend-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      color: var(--muted);
+    }
+
+    .swatch {
+      width: 22px;
+      height: 22px;
+      border-radius: 5px;
+      border: 1px solid rgba(255, 255, 255, 0.2);
+      display: inline-block;
+      flex: 0 0 auto;
+    }
+
+    .board-wrap {
+      width: min(82vh, 82vw);
+      aspect-ratio: 1;
+      background: #101210;
+      padding: 10px;
+      border-radius: 18px;
+      border: 1px solid var(--line);
+      box-shadow: 0 18px 60px rgba(0, 0, 0, 0.35);
+    }
+
+    .board {
+      width: 100%;
+      height: 100%;
+      display: grid;
+      grid-template-columns: repeat(var(--size), 1fr);
+      grid-template-rows: repeat(var(--size), 1fr);
+      gap: 2px;
+    }
+
+    .cell {
+      position: relative;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+      border: 1px solid rgba(0, 0, 0, 0.1);
+      background: var(--unknown-light);
+    }
+
+    .cell.dark {
+      background: var(--unknown-dark);
+    }
+
+    .cell.collapsed {
+      background: #252a25;
+    }
+
+    .entropy {
+      position: absolute;
+      top: 6px;
+      right: 7px;
+      font-size: 0.7rem;
+      color: rgba(255, 255, 255, 0.75);
+      background: rgba(0, 0, 0, 0.35);
+      border-radius: 999px;
+      padding: 2px 6px;
+      z-index: 5;
+    }
+
+    .tile {
+      position: relative;
+      width: 74%;
+      aspect-ratio: 1;
+      border: 4px solid #d7d7d0;
+      border-radius: 8px;
+      background: #111;
+      box-shadow: inset 0 0 0 2px rgba(0, 0, 0, 0.25), 0 8px 18px rgba(0, 0, 0, 0.25);
+    }
+
+    .center,
+    .edge {
+      position: absolute;
+      border: 1px solid rgba(0, 0, 0, 0.18);
+      background-size: 14px 14px;
+    }
+
+    .center {
+      inset: 23%;
+      border-radius: 3px;
+    }
+
+    .edge.n { top: 4%; left: 37%; width: 26%; height: 16%; }
+    .edge.e { top: 37%; right: 4%; width: 16%; height: 26%; }
+    .edge.s { bottom: 4%; left: 37%; width: 26%; height: 16%; }
+    .edge.w { top: 37%; left: 4%; width: 16%; height: 26%; }
+
+    .grass {
+      background-color: var(--grass);
+      background-image:
+        radial-gradient(circle at 20% 25%, #dbe8a7 0 9%, transparent 10%),
+        radial-gradient(circle at 70% 65%, #2d5e23 0 8%, transparent 9%),
+        radial-gradient(circle at 42% 78%, #dbe8a7 0 6%, transparent 7%),
+        radial-gradient(circle at 75% 22%, #2d5e23 0 6%, transparent 7%);
+    }
+
+    .sand {
+      background-color: var(--sand);
+      background-image:
+        radial-gradient(circle at 25% 35%, rgba(255, 255, 255, 0.35) 0 6%, transparent 7%),
+        radial-gradient(circle at 60% 70%, rgba(255, 255, 255, 0.32) 0 5%, transparent 6%),
+        radial-gradient(circle at 70% 25%, rgba(95, 64, 35, 0.2) 0 5%, transparent 6%);
+    }
+
+    .water {
+      background-color: var(--water);
+      background-image:
+        linear-gradient(145deg, transparent 35%, rgba(255, 255, 255, 0.45) 36% 42%, transparent 43%),
+        linear-gradient(25deg, transparent 40%, rgba(255, 255, 255, 0.35) 41% 47%, transparent 48%);
+    }
+
+    .mini-list {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
+      margin-top: 12px;
+    }
+
+    .mini {
+      aspect-ratio: 1;
+      background: #111;
+      border-radius: 10px;
+      display: grid;
+      place-items: center;
+      border: 1px solid var(--line);
+    }
+
+    .mini .tile {
+      width: 70%;
+      border-width: 3px;
+    }
+
+    .log {
+      min-height: 96px;
+      margin-top: 16px;
+      padding: 12px;
+      border-radius: 12px;
+      color: var(--muted);
+      background: #171b17;
+      border: 1px solid var(--line);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82rem;
+      white-space: pre-wrap;
+    }
+
+    @media (max-width: 900px) {
+      body {
+        grid-template-columns: 1fr;
+      }
+
+      .board-wrap {
+        width: min(92vw, 650px);
+      }
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <h1>Tiles</h1>
+    <p>
+      A tiny Wave Function Collapse demo. Each cell starts with every possible rotated tile.
+      The algorithm picks the lowest-entropy cell, collapses it, then removes impossible neighbors.
+    </p>
+
+    <label for="size">Board size</label>
+    <select id="size">
+      <option value="4">4 × 4</option>
+      <option value="6" selected>6 × 6</option>
+      <option value="8">8 × 8</option>
+      <option value="10">10 × 10</option>
+    </select>
+
+    <div class="controls">
+      <strong>Tile inventory</strong>
+      <div class="slider-row">
+        <label for="grassWeight"><span class="swatch grass"></span>Grass center tiles</label>
+        <span id="grassCount" class="count-pill">0/0</span>
+        <input id="grassWeight" type="range" min="0" max="100" value="34" />
+      </div>
+      <div class="slider-row">
+        <label for="sandWeight"><span class="swatch sand"></span>Sand center tiles</label>
+        <span id="sandCount" class="count-pill">0/0</span>
+        <input id="sandWeight" type="range" min="0" max="100" value="33" />
+      </div>
+      <div class="slider-row">
+        <label for="waterWeight"><span class="swatch water"></span>Water center tiles</label>
+        <span id="waterCount" class="count-pill">0/0</span>
+        <input id="waterWeight" type="range" min="0" max="100" value="33" />
+      </div>
+    </div>
+
+    <button id="reset">New board</button>
+    <button id="step">Step once</button>
+    <button id="run">Run collapse</button>
+    <button id="validate" class="secondary">Validate edges</button>
+    <button id="tests" class="secondary">Run tests</button>
+
+    <div class="legend">
+      <div class="legend-row"><span class="swatch grass"></span>Grass</div>
+      <div class="legend-row"><span class="swatch sand"></span>Sand</div>
+      <div class="legend-row"><span class="swatch water"></span>Water</div>
+    </div>
+
+    <h2>Base tiles</h2>
+    <div id="tiles" class="mini-list"></div>
+
+    <div id="log" class="log">Ready.</div>
+  </aside>
+
+  <main>
+    <div class="board-wrap">
+      <div id="board" class="board"></div>
+    </div>
+  </main>
+
+  <script>
+    const directions = ["n", "e", "s", "w"];
+    const opposite = { n: "s", e: "w", s: "n", w: "e" };
+    const offsets = {
+      n: [0, -1],
+      e: [1, 0],
+      s: [0, 1],
+      w: [-1, 0]
+    };
+
+    const baseTiles = [
+      {
+        id: "grass-fill",
+        label: "Pure grass",
+        center: "grass",
+        edges: { n: "grass", e: "grass", s: "grass", w: "grass" }
+      },
+      {
+        id: "sand-fill",
+        label: "Pure sand",
+        center: "sand",
+        edges: { n: "sand", e: "sand", s: "sand", w: "sand" }
+      },
+      {
+        id: "water-fill",
+        label: "Pure water",
+        center: "water",
+        edges: { n: "water", e: "water", s: "water", w: "water" }
+      }
+    ];
+
+    let variants = [];
+    let grid = [];
+    let size = 6;
+    let running = false;
+
+    const board = document.querySelector("#board");
+    const log = document.querySelector("#log");
+    const sizeSelect = document.querySelector("#size");
+    const weightInputs = {
+      grass: document.querySelector("#grassWeight"),
+      sand: document.querySelector("#sandWeight"),
+      water: document.querySelector("#waterWeight")
+    };
+    const countLabels = {
+      grass: document.querySelector("#grassCount"),
+      sand: document.querySelector("#sandCount"),
+      water: document.querySelector("#waterCount")
+    };
+
+    function rotateEdges(edges, turns) {
+      let current = { ...edges };
+
+      for (let i = 0; i < turns; i += 1) {
+        current = {
+          n: current.w,
+          e: current.n,
+          s: current.e,
+          w: current.s
+        };
+      }
+
+      return current;
+    }
+
+    function buildVariants() {
+      variants = [];
+
+      baseTiles.forEach((tile) => {
+        const seenRotations = new Set();
+
+        for (let rot = 0; rot < 4; rot += 1) {
+          const rotatedEdges = rotateEdges(tile.edges, rot);
+          const signature = directions.map((direction) => rotatedEdges[direction]).join("|");
+
+          if (seenRotations.has(signature)) continue;
+          seenRotations.add(signature);
+
+          variants.push({
+            key: `${tile.id}-${rot}`,
+            baseId: tile.id,
+            label: `${tile.label} r${rot}`,
+            center: tile.center,
+            edges: rotatedEdges,
+            rot
+          });
+        }
+      });
+    }
+
+    function tileHtml(tile) {
+      return `
+        <div class="tile" title="${tile.label || "tile"}">
+          <div class="edge n ${tile.edges.n}"></div>
+          <div class="edge e ${tile.edges.e}"></div>
+          <div class="edge s ${tile.edges.s}"></div>
+          <div class="edge w ${tile.edges.w}"></div>
+          <div class="center ${tile.center}"></div>
+        </div>
+      `;
+    }
+
+    function renderBaseTiles() {
+      const tiles = document.querySelector("#tiles");
+      tiles.innerHTML = baseTiles
+        .map((tile) => `<div class="mini">${tileHtml({ ...tile, rot: 0 })}</div>`)
+        .join("");
+    }
+
+    function newCell(x, y) {
+      return {
+        x,
+        y,
+        collapsed: false,
+        options: variants.map((_, index) => index)
+      };
+    }
+
+    function getCell(x, y) {
+      if (x < 0 || y < 0 || x >= size || y >= size) return null;
+      return grid[y][x];
+    }
+
+    function randomItem(items) {
+      return items[Math.floor(Math.random() * items.length)];
+    }
+
+    function getWeights() {
+      return {
+        grass: Number(weightInputs.grass.value),
+        sand: Number(weightInputs.sand.value),
+        water: Number(weightInputs.water.value)
+      };
+    }
+
+    function getCollapsedCounts() {
+      const counts = { grass: 0, sand: 0, water: 0 };
+
+      grid.flat().forEach((cell) => {
+        if (!cell.collapsed || cell.options.length !== 1) return;
+        counts[variants[cell.options[0]].center] += 1;
+      });
+
+      return counts;
+    }
+
+    function getTileTargets() {
+      const weights = getWeights();
+      const totalWeight = Math.max(1, weights.grass + weights.sand + weights.water);
+      const totalCells = size * size;
+      const terrains = ["grass", "sand", "water"];
+      const rawTargets = terrains.map((terrain) => ({
+        terrain,
+        raw: (weights[terrain] / totalWeight) * totalCells
+      }));
+
+      const targets = Object.fromEntries(
+        rawTargets.map((item) => [item.terrain, Math.floor(item.raw)])
+      );
+      let remaining = totalCells - Object.values(targets).reduce((sum, value) => sum + value, 0);
+
+      rawTargets
+        .sort((a, b) => (b.raw - Math.floor(b.raw)) - (a.raw - Math.floor(a.raw)))
+        .forEach((item) => {
+          if (remaining <= 0) return;
+          targets[item.terrain] += 1;
+          remaining -= 1;
+        });
+
+      return targets;
+    }
+
+    function getTileCoverage(tile) {
+      const coverage = { grass: 0, sand: 0, water: 0 };
+      coverage[tile.center] += 4;
+
+      directions.forEach((direction) => {
+        coverage[tile.edges[direction]] += 1;
+      });
+
+      return coverage;
+    }
+
+    function terrainIsBlocked(tile, weights) {
+      const coverage = getTileCoverage(tile);
+      return ["grass", "sand", "water"].some((terrain) => (
+        weights[terrain] === 0 && coverage[terrain] > 0
+      ));
+    }
+
+    function getLegalInventoryOptions(optionIndexes) {
+      const counts = getCollapsedCounts();
+      const targets = getTileTargets();
+      const weights = getWeights();
+
+      return optionIndexes.filter((optionIndex) => {
+        const tile = variants[optionIndex];
+        const centerTerrain = tile.center;
+
+        if (counts[centerTerrain] >= targets[centerTerrain]) return false;
+        if (terrainIsBlocked(tile, weights)) return false;
+
+        return true;
+      });
+    }
+
+    function weightedChoice(optionIndexes) {
+      const legalOptions = getLegalInventoryOptions(optionIndexes);
+      const usableOptions = legalOptions.length > 0 ? legalOptions : optionIndexes;
+      const counts = getCollapsedCounts();
+      const targets = getTileTargets();
+      const weights = getWeights();
+
+      const scoredOptions = usableOptions.map((optionIndex) => {
+        const tile = variants[optionIndex];
+        const terrain = tile.center;
+        const remainingNeed = Math.max(0, targets[terrain] - counts[terrain]);
+        const coverage = getTileCoverage(tile);
+
+        const wantedCoverageScore =
+          coverage.grass * Math.max(0, weights.grass) +
+          coverage.sand * Math.max(0, weights.sand) +
+          coverage.water * Math.max(0, weights.water);
+
+        const exactInventoryScore = 1000 + remainingNeed * 100;
+        const score = exactInventoryScore + wantedCoverageScore;
+
+        return { optionIndex, score };
+      });
+
+      if (scoredOptions.length === 0) return randomItem(optionIndexes);
+
+      const scoreTotal = scoredOptions.reduce((sum, item) => sum + item.score, 0);
+      let roll = Math.random() * scoreTotal;
+
+      for (const item of scoredOptions) {
+        roll -= item.score;
+        if (roll <= 0) return item.optionIndex;
+      }
+
+      return scoredOptions[scoredOptions.length - 1].optionIndex;
+    }
+
+    function updateCounts() {
+      const counts = getCollapsedCounts();
+      const targets = getTileTargets();
+
+      ["grass", "sand", "water"].forEach((terrain) => {
+        countLabels[terrain].textContent = `${counts[terrain]}/${targets[terrain]}`;
+      });
+    }
+
+    function compatible(optionIndex, neighborOptionIndex, direction) {
+      const option = variants[optionIndex];
+      const neighbor = variants[neighborOptionIndex];
+      return option.edges[direction] === neighbor.edges[opposite[direction]];
+    }
+
+    function validateCollapsedEdges() {
+      const errors = [];
+
+      grid.flat().forEach((cell) => {
+        if (!cell.collapsed || cell.options.length !== 1) return;
+        const tile = variants[cell.options[0]];
+
+        ["e", "s"].forEach((direction) => {
+          const [dx, dy] = offsets[direction];
+          const neighbor = getCell(cell.x + dx, cell.y + dy);
+          if (!neighbor || !neighbor.collapsed || neighbor.options.length !== 1) return;
+
+          const neighborTile = variants[neighbor.options[0]];
+          const currentEdge = tile.edges[direction];
+          const neighborEdge = neighborTile.edges[opposite[direction]];
+
+          if (currentEdge !== neighborEdge) {
+            errors.push(
+              `(${cell.x},${cell.y}) ${direction} ${currentEdge} != (${neighbor.x},${neighbor.y}) ${opposite[direction]} ${neighborEdge}`
+            );
+          }
+        });
+      });
+
+      return errors;
+    }
+
+    function findLowestEntropyCell() {
+      const open = grid.flat().filter((cell) => !cell.collapsed && cell.options.length > 0);
+      if (open.length === 0) return null;
+
+      const min = Math.min(...open.map((cell) => cell.options.length));
+      const candidates = open.filter((cell) => cell.options.length === min);
+      return randomItem(candidates);
+    }
+
+    function collapseCell(cell) {
+      const legalOptions = getLegalInventoryOptions(cell.options);
+
+      if (legalOptions.length === 0) {
+        cell.options = [];
+        return null;
+      }
+
+      const chosen = weightedChoice(legalOptions);
+      cell.options = [chosen];
+      cell.collapsed = true;
+      return chosen;
+    }
+
+    function propagate(startCell) {
+      const queue = [startCell];
+      let removed = 0;
+
+      while (queue.length > 0) {
+        const cell = queue.shift();
+
+        for (const direction of directions) {
+          const [dx, dy] = offsets[direction];
+          const neighbor = getCell(cell.x + dx, cell.y + dy);
+          if (!neighbor || neighbor.collapsed) continue;
+
+          const allowed = neighbor.options.filter((neighborOption) => (
+            cell.options.some((cellOption) => compatible(cellOption, neighborOption, direction))
+          ));
+
+          if (allowed.length < neighbor.options.length) {
+            removed += neighbor.options.length - allowed.length;
+            neighbor.options = allowed;
+            queue.push(neighbor);
+          }
+        }
+      }
+
+      return removed;
+    }
+
+    function hasContradiction() {
+      return grid.flat().some((cell) => cell.options.length === 0);
+    }
+
+    function isComplete() {
+      return grid.flat().every((cell) => cell.collapsed);
+    }
+
+    function showValidation() {
+      const errors = validateCollapsedEdges();
+      if (errors.length > 0) {
+        log.textContent = `Edge validation found ${errors.length} mismatch(es):\n${errors.slice(0, 5).join("\n")}`;
+        return;
+      }
+
+      log.textContent = "Edge validation passed. All collapsed touching edges match.";
+    }
+
+    function setInventoryWeights(grass, sand, water) {
+      weightInputs.grass.value = String(grass);
+      weightInputs.sand.value = String(sand);
+      weightInputs.water.value = String(water);
+    }
+
+    function assertTest(condition, message) {
+      if (!condition) {
+        throw new Error(message);
+      }
+    }
+
+    function testTargetTotalsForFourByFour() {
+      size = 4;
+      setInventoryWeights(15, 1, 0);
+      const targets = getTileTargets();
+
+      assertTest(targets.grass === 15, `Expected 15 grass tiles, got ${targets.grass}`);
+      assertTest(targets.sand === 1, `Expected 1 sand tile, got ${targets.sand}`);
+      assertTest(targets.water === 0, `Expected 0 water tiles, got ${targets.water}`);
+      assertTest(targets.grass + targets.sand + targets.water === 16, "Expected tile targets to total 16");
+    }
+
+    function testPureTilesCannotMixOneSandWithGrass() {
+      size = 4;
+      buildVariants();
+      setInventoryWeights(15, 1, 0);
+
+      const grassOption = variants.findIndex((tile) => tile.center === "grass");
+      const sandOption = variants.findIndex((tile) => tile.center === "sand");
+
+      assertTest(grassOption >= 0, "Expected a pure grass option");
+      assertTest(sandOption >= 0, "Expected a pure sand option");
+      assertTest(!compatible(grassOption, sandOption, "e"), "Pure grass should not connect to pure sand on east/west edges");
+      assertTest(!compatible(grassOption, sandOption, "s"), "Pure grass should not connect to pure sand on north/south edges");
+    }
+
+    function testScreenshotInventoryCaseContradicts() {
+      sizeSelect.value = "4";
+      setInventoryWeights(15, 1, 0);
+      resetBoard();
+
+      let guard = 0;
+      while (!isComplete() && !hasContradiction() && guard < 100) {
+        const didStep = step();
+        if (!didStep) break;
+        guard += 1;
+      }
+
+      assertTest(hasContradiction() || !isComplete(), "Expected 15 grass / 1 sand / 0 water to fail with pure edge-matching tiles");
+    }
+
+    function runTests() {
+      const previousSize = sizeSelect.value;
+      const previousWeights = getWeights();
+      const results = [];
+      const tests = [
+        ["4x4 targets total exactly 16", testTargetTotalsForFourByFour],
+        ["Pure grass cannot edge-match pure sand", testPureTilesCannotMixOneSandWithGrass],
+        ["Screenshot case becomes a valid contradiction", testScreenshotInventoryCaseContradicts]
+      ];
+
+      tests.forEach(([name, test]) => {
+        try {
+          test();
+          results.push(`PASS ${name}`);
+        } catch (error) {
+          results.push(`FAIL ${name}: ${error.message}`);
+        }
+      });
+
+      sizeSelect.value = previousSize;
+      setInventoryWeights(previousWeights.grass, previousWeights.sand, previousWeights.water);
+      resetBoard();
+      log.textContent = `Test results:\n${results.join("\n")}`;
+    }
+
+    function resetBoard() {
+      running = false;
+      size = Number(sizeSelect.value);
+      board.style.setProperty("--size", size);
+      grid = [];
+
+      for (let y = 0; y < size; y += 1) {
+        const row = [];
+        for (let x = 0; x < size; x += 1) {
+          row.push(newCell(x, y));
+        }
+        grid.push(row);
+      }
+
+      log.textContent = "Ready. All cells have full possibility space.";
+      render();
+    }
+
+    function step() {
+      if (isComplete()) {
+        showValidation();
+        return false;
+      }
+
+      const cell = findLowestEntropyCell();
+      if (!cell) return false;
+
+      const chosen = collapseCell(cell);
+
+      if (chosen === null) {
+        log.textContent = "Inventory contradiction found. The remaining cells cannot satisfy the current tile targets.";
+        render();
+        return false;
+      }
+
+      const removed = propagate(cell);
+
+      if (hasContradiction()) {
+        log.textContent = "Contradiction found. Click New board to create a new attempt.";
+        render();
+        return false;
+      }
+
+      log.textContent = `Collapsed (${cell.x}, ${cell.y}) into ${variants[chosen].label}.\nRemoved ${removed} impossible neighbor options.`;
+      render();
+      return true;
+    }
+
+    async function run() {
+      if (running) return;
+      running = true;
+
+      while (running && !isComplete() && !hasContradiction()) {
+        const didStep = step();
+        if (!didStep) break;
+        await new Promise((resolve) => setTimeout(resolve, 130));
+      }
+
+      running = false;
+
+      if (isComplete()) {
+        showValidation();
+      }
+    }
+
+    function render() {
+      board.innerHTML = "";
+      updateCounts();
+
+      for (let y = 0; y < size; y += 1) {
+        for (let x = 0; x < size; x += 1) {
+          const cell = grid[y][x];
+          const div = document.createElement("div");
+          div.className = `cell ${(x + y) % 2 ? "dark" : ""} ${cell.collapsed ? "collapsed" : ""}`;
+
+          if (cell.options.length === 0) {
+            div.innerHTML = `<span class="entropy">!</span>`;
+            div.style.background = "var(--bad)";
+          } else if (cell.collapsed) {
+            div.innerHTML = tileHtml(variants[cell.options[0]]);
+          } else {
+            const preview = variants[cell.options[0]];
+            div.innerHTML = `
+              <span class="entropy">${cell.options.length}</span>
+              <div style="opacity:${Math.max(0.18, 1 / cell.options.length)}">${tileHtml(preview)}</div>
+            `;
+          }
+
+          board.appendChild(div);
+        }
+      }
+    }
+
+    document.querySelector("#reset").addEventListener("click", resetBoard);
+    document.querySelector("#step").addEventListener("click", step);
+    document.querySelector("#run").addEventListener("click", run);
+    document.querySelector("#validate").addEventListener("click", showValidation);
+    document.querySelector("#tests").addEventListener("click", runTests);
+    sizeSelect.addEventListener("change", resetBoard);
+
+    Object.values(weightInputs).forEach((input) => {
+      input.addEventListener("input", () => {
+        updateCounts();
+      });
+
+      input.addEventListener("change", () => {
+        resetBoard();
+      });
+    });
+
+    buildVariants();
+    renderBaseTiles();
+    resetBoard();
+  </script>
+</body>
+</html>
